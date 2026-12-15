@@ -1,0 +1,43 @@
+# Builds the launcher into a ready Windows .exe and publishes it.
+# Result: Releases -> "Launcher" -> AxionLauncher.exe
+name: build-launcher
+on:
+  push:
+    branches: [main]
+    paths: ['launcher/**', '.github/workflows/build-launcher.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Point the launcher at this repo's client releases
+        shell: bash
+        run: |
+          sed -i "s|^CLIENT_MANIFEST_URL = \"\"|CLIENT_MANIFEST_URL = \"https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/manifest.json\"|" launcher/launcher.py
+          grep -n "^CLIENT_MANIFEST_URL" launcher/launcher.py
+
+      - name: Build exe
+        run: |
+          pip install -r launcher/requirements.txt pyinstaller
+          pyinstaller --onefile --noconsole --name AxionLauncher --collect-all minecraft_launcher_lib launcher/launcher.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AxionLauncher
+          path: dist/AxionLauncher.exe
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher
+          name: Launcher
+          files: dist/AxionLauncher.exe
